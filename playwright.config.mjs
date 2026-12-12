@@ -4,7 +4,7 @@ try { process.loadEnvFile(); } catch (error) { if (error.code !== 'ENOENT') thro
 
 export default defineConfig({
   testDir: 'tests/browser',
-  outputDir: 'TestResults/browser',
+  outputDir: 'test-results/browser',
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   use: {

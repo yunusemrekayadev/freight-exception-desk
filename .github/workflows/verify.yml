@@ -49,7 +49,7 @@ jobs:
         if: failure()
         with:
           name: browser-diagnostics
-          path: TestResults/browser/
+          path: test-results/browser/
           if-no-files-found: ignore
           retention-days: 7
       - name: Inspect services after failure
