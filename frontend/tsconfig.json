@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target":"ES2024", "module":"preserve", "moduleResolution":"bundler",
+    "strict":true, "noUncheckedIndexedAccess":true, "noUnusedLocals":true,
+    "experimentalDecorators":true, "skipLibCheck":true, "types":[], "lib":["ES2024","DOM","DOM.Iterable"]
+  },
+  "angularCompilerOptions": { "strictTemplates":true, "strictInjectionParameters":true },
+  "files":["main.ts"]
+}

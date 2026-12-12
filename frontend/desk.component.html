@@ -1,0 +1,222 @@
+<a class="skip" href="#main">{{ t('skip') }}</a>
+<header class="masthead">
+  <div class="wrap topbar">
+    <a class="identity" [href]="home">
+      <img src="/media/mark.svg" width="38" height="38" alt="">
+      <span><strong>{{ t('brand') }}</strong><small>{{ t('workspace') }}</small></span>
+    </a>
+    @if (account()) {
+      <nav [attr.aria-label]="t('dashboard')" class="navigation">
+        <a [href]="home" [attr.aria-current]="caseId ? null : 'page'">{{ t('overview') }}</a>
+        <a [href]="caseId ? home + '#queue' : '#queue'">{{ t('queueNav') }}</a>
+      </nav>
+    }
+    <div class="top-actions">
+      <a class="lang" [href]="alternateUrl()" [attr.lang]="alternateLanguage"
+         [attr.aria-label]="alternateLanguage === 'tr' ? 'TR · Türkçe' : 'EN · English'">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18m0-18c-5 5-5 13 0 18"/></svg>
+        {{ alternateLanguage.toUpperCase() }}
+      </a>
+      @if (account(); as viewer) {
+        <button class="logout" type="button" (click)="signOut()" [disabled]="busy()"><span>{{ t(viewer.name) }}</span>{{ t('signOut') }}</button>
+      }
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1" class="wrap">
+  @if (loading()) {
+    <p class="panel notice" role="status">{{ t('loading') }}</p>
+  } @else {
+    @if (error()) { <p class="panel notice error" role="alert">{{ t(error()) }}</p> }
+    @if (!account()) {
+      <section class="login panel">
+        <img class="login-image" src="/media/terminal.webp" alt="">
+        <div class="login-content">
+          <h1>{{ t('signInTitle') }}</h1>
+          <p>{{ t('signInIntro') }}</p>
+          <form (submit)="signIn($event, username.value, password.value)">
+            <label>{{ t('user') }} <input #username autocomplete="username" required maxlength="32"></label>
+            <label>{{ t('password') }} <input #password type="password" autocomplete="current-password" required maxlength="128"></label>
+            <button class="button primary" [disabled]="busy()">{{ t('signIn') }}</button>
+          </form>
+        </div>
+      </section>
+    } @else if (detail(); as record) {
+      @let row = record.exception;
+      <a class="back" [href]="home + '#queue'"><span aria-hidden="true">←</span> {{ t('back') }}</a>
+      <section class="case-header panel">
+        <p class="eyebrow">{{ t('records') }} / {{ row.reference }}</p>
+        <h1>{{ row.tracking }}</h1>
+        <div class="case-summary"><span>{{ t(row.carrier) }} · {{ t(row.type) }}</span><span [class]="'badge ' + status(row)">{{ t(status(row)) }}</span></div>
+      </section>
+      @if (notice()) { <p class="panel notice success" role="status">{{ t(notice()) }}</p> }
+      <div class="split case-split">
+        <div class="stack">
+          <section class="panel section">
+            <h2>{{ t('details') }}</h2>
+            <dl class="facts">
+              <div><dt>{{ t('route') }}</dt><dd>{{ t(row.origin) }} <span aria-hidden="true">→</span> {{ t(row.destination) }}</dd></div>
+              <div><dt>{{ t('externalId') }}</dt><dd>{{ row.externalId }}</dd></div>
+              <div><dt>{{ t('receivedAt') }}</dt><dd><time [attr.datetime]="row.receivedAt">{{ format(row.receivedAt) }}</time></dd></div>
+              <div><dt>{{ t('deadline') }}</dt><dd><time [attr.datetime]="row.deadline">{{ format(row.deadline) }}</time></dd></div>
+              <div><dt>{{ t('assignee') }}</dt><dd>{{ t(row.assignee ?? 'unassigned') }}</dd></div>
+              <div><dt>{{ t('priority') }}</dt><dd [class]="row.priority">{{ t(row.priority) }}</dd></div>
+            </dl>
+          </section>
+          <section class="panel section">
+            <h2>{{ t('activity') }}</h2>
+            <ol class="timeline">
+              @for (entry of record.history; track entry.id) {
+                <li><div class="activity-line"><strong>{{ t(entry.kind === 'received' ? 'received' : 'history_' + entry.kind) }}</strong>
+                  <time [attr.datetime]="entry.recordedAt">{{ format(entry.recordedAt) }}</time></div>
+                  <small>{{ t(entry.actor) }} @if (entry.assignee) { <span aria-hidden="true">→</span> {{ t(entry.assignee) }} }</small>
+                  @if (entry.note) { <p>{{ entry.note }}</p> }
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
+        @if (row.state !== 'resolved') {
+          <aside class="stack">
+            <section class="panel section">
+              <h2>{{ t('assignment') }}</h2>
+              <form (submit)="update($event, row, 'assign', assignmentNote.value, operator.value)">
+                <label><span id="operator-label">{{ t('assignee') }}</span>
+                  <select #operator required aria-labelledby="operator-label">
+                    <option value="">{{ t('choose') }}</option>
+                    @for (name of operators; track name) { <option [value]="name" [selected]="row.assignee === name">{{ t(name) }}</option> }
+                  </select>
+                </label>
+                <label>{{ t('assignmentNote') }}<textarea #assignmentNote maxlength="800" rows="3"></textarea></label>
+                <button class="button primary" [disabled]="busy()">{{ t('assign') }}</button>
+              </form>
+            </section>
+            <section class="panel section">
+              <h2>{{ t('resolution') }}</h2>
+              @if (row.state === 'assigned') {
+                <form (submit)="update($event, row, 'resolve', resolutionNote.value)">
+                  <label>{{ t('resolutionNote') }}
+                    <textarea #resolutionNote rows="3" required minlength="8" maxlength="800" aria-describedby="resolution-hint"></textarea>
+                  </label>
+                  <small id="resolution-hint">{{ t('noteHint') }}</small>
+                  <button class="button secondary" [disabled]="busy()">{{ t('resolve') }}</button>
+                </form>
+              } @else { <p>{{ t('assignFirst') }}</p> }
+            </section>
+          </aside>
+        }
+      </div>
+    } @else if (board(); as current) {
+      <section class="hero">
+        <img src="/media/terminal.webp" alt="" width="1440" height="630" fetchpriority="high">
+        <div class="hero-body">
+          <div class="eyebrow"><span aria-hidden="true"></span>{{ t('operations') }}</div>
+          <h1>{{ t('hero') }}</h1>
+          <p>{{ t('intro') }}</p>
+          <a class="button primary" href="#queue">{{ t('viewQueue') }} <span aria-hidden="true">↘</span></a>
+        </div>
+        @if (account()?.demo) { <span class="demo-label"><span aria-hidden="true"></span>{{ t('demo') }}</span> }
+      </section>
+      <ul class="metrics" [attr.aria-label]="t('dashboard')">
+        @for (metric of metrics; track metric) {
+          <li class="panel metric">
+            <div [class]="'metric-icon ' + metric" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+              @switch (metric) {
+                @case ('open') { <path d="M3 13h5l2 3h4l2-3h5m-18 0 3-7h12l3 7v6H3z"/> }
+                @case ('assigned') { <circle cx="10" cy="8" r="3"/><path d="M4 20v-2a6 6 0 0 1 12 0v2m1-8h5m-2.5-2.5v5"/> }
+                @case ('escalated') { <path d="M12 4 3 20h18zM12 10v4m0 3h.01"/> }
+                @case ('resolved') { <circle cx="12" cy="12" r="8"/><path d="m8 12 2.5 2.5 5.5-5.5"/> }
+              }
+              </svg>
+            </div>
+            <div><span class="metric-label">{{ t(metric) }}</span><strong class="metric-value">{{ current.metrics[metric] }}</strong></div>
+          </li>
+        }
+      </ul>
+      <div class="split">
+        <section id="queue" class="panel queue" aria-labelledby="queue-title">
+          <div class="section queue-header">
+            <div class="section-title">
+              <div><h2 id="queue-title">{{ t('queue') }}</h2><p>{{ t('queueBlurb') }}</p></div>
+              <button class="refresh" type="button" [attr.aria-label]="t('refresh')" [title]="t('refresh')" (click)="refresh()" [disabled]="busy()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5m5 0a8 8 0 1 0-2 6"/></svg>
+              </button>
+            </div>
+            <form class="filter" [attr.aria-label]="t('filters')" (submit)="filter($event, query.value, stateFilter.value, typeFilter.value)">
+              <label class="search">
+                <span class="visually-hidden">{{ t('search') }}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/></svg>
+                <input #query type="search" [value]="search()" [placeholder]="t('search')" maxlength="80">
+              </label>
+              <label><span class="visually-hidden" id="status-filter-label">{{ t('status') }}</span><select #stateFilter aria-labelledby="status-filter-label">
+                <option value="">{{ t('all') }}</option>
+                @for (metric of metrics; track metric) { <option [value]="metric" [selected]="state() === metric">{{ t(metric) }}</option> }
+              </select></label>
+              <label><span class="visually-hidden" id="type-filter-label">{{ t('type') }}</span><select #typeFilter aria-labelledby="type-filter-label">
+                <option value="">{{ t('categories') }}</option>
+                @for (exceptionType of types; track exceptionType) { <option [value]="exceptionType" [selected]="category() === exceptionType">{{ t(exceptionType) }}</option> }
+              </select></label>
+              <button class="button secondary" [disabled]="busy()">{{ t('filter') }}</button>
+            </form>
+          </div>
+          @if (current.exceptions.length) {
+            <div class="rows">
+              <div class="row heading" aria-hidden="true"><span>{{ t('tracking') }}</span><span>{{ t('route') }}</span><span>{{ t('type') }}</span><span>{{ t('status') }}</span><span></span></div>
+              <ul class="records">
+                @for (row of current.exceptions; track row.id) {
+                  <li><a class="row record" [href]="href(row.id)">
+                    <span class="shipment"><strong>{{ row.tracking }}</strong><small>{{ row.reference }} · {{ t(row.carrier) }}</small></span>
+                    <span class="route">{{ t(row.origin) }} <span aria-hidden="true">→</span> {{ t(row.destination) }}</span>
+                    <span class="type">{{ t(row.type) }}<small [class]="row.priority">{{ t(row.priority) }}</small></span>
+                    <span [class]="'badge ' + status(row)">{{ t(status(row)) }}</span>
+                    <span class="arrow" aria-hidden="true">↗</span>
+                  </a></li>
+                }
+              </ul>
+            </div>
+          } @else { <p class="section" role="status">{{ t('noCases') }}</p> }
+          <div class="queue-footer" aria-live="polite">{{ t('cases') }} · {{ current.exceptions.length }}</div>
+        </section>
+        <aside class="stack">
+          <section class="panel section">
+            <div class="section-title">
+              <div><h2>{{ t('deadlines') }}</h2><p>{{ t('deadlinesBlurb') }}</p></div>
+              <svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+            </div>
+            <ul class="deadline-list">
+              @for (row of current.upcoming; track row.id) {
+                <li><a [href]="href(row.id)">
+                  <span><strong>{{ row.tracking }}</strong><small>{{ t(row.type) }} · {{ t(row.carrier) }}</small></span>
+                  <time [attr.datetime]="row.deadline">{{ format(row.deadline) }}</time>
+                </a></li>
+              } @empty { <li><p>{{ t('noDeadlines') }}</p></li> }
+            </ul>
+          </section>
+          @if (account()?.demo) {
+            <section class="panel section simulator">
+              <h2>{{ t('feed') }}</h2><p>{{ t('feedBlurb') }}</p>
+              <form (submit)="$event.preventDefault(); feed(scenario.value, false)">
+                <label><span id="scenario-label">{{ t('scenario') }}</span><select #scenario aria-labelledby="scenario-label">
+                  @for (exceptionType of types; track exceptionType) { <option [value]="exceptionType">{{ t(exceptionType) }}</option> }
+                </select></label>
+                <button class="button primary" [disabled]="busy()">{{ t('simulate') }}</button>
+              </form>
+              @if (feedEvent(); as latest) {
+                <div class="feed-result">
+                  @if (notice()) { <p class="success" role="status">{{ t(notice()) }}</p> }
+                  <a [href]="href(latest.id)">{{ t('openCase') }} · {{ latest.event.tracking }}</a>
+                  <button class="button secondary" type="button" (click)="feed(scenario.value, true)" [disabled]="busy()">{{ t('replay') }}</button>
+                </div>
+              }
+            </section>
+          }
+        </aside>
+      </div>
+    } @else {
+      <p><button class="button secondary" type="button" (click)="refresh()" [disabled]="busy()">{{ t('retry') }}</button></p>
+    }
+  }
+</main>
+<footer class="wrap footer"><span>{{ t('brand') }}</span><span>{{ t('footer') }}</span></footer>

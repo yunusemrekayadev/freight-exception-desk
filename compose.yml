@@ -1,0 +1,65 @@
+x-runtime: &credentials
+  PGHOST: db
+  PGUSER: freight
+  PGDATABASE: freight
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  FREIGHT_REDIS_HOST: cache
+  FREIGHT_REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+  FREIGHT_DISPATCHER_PASSWORD: ${DISPATCHER_PASSWORD:?Set DISPATCHER_PASSWORD}
+  FREIGHT_LEAD_PASSWORD: ${LEAD_PASSWORD:?Set LEAD_PASSWORD}
+  FREIGHT_ORIGIN: ${FREIGHT_ORIGIN:-http://127.0.0.1:4205}
+  FREIGHT_SECURE_COOKIES: ${FREIGHT_SECURE_COOKIES:-false}
+  FREIGHT_DEMO: ${FREIGHT_DEMO:-false}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: freight
+      POSTGRES_USER: freight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - freight_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -q -d freight -U freight"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  cache:
+    image: redis:8.8.6-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes']
+    volumes:
+      - freight_redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    image: freight-exception-desk:local
+    build: .
+    environment: *credentials
+    ports: ["127.0.0.1:4205:8080"]
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/api/health').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  verify:
+    profiles: [verify]
+    image: freight-exception-desk-verification:local
+    build:
+      context: .
+      target: verify
+    environment: *credentials
+    command: [sh, -ec, "set -o pipefail; (npm test && npm run test:integration) 2>&1 | tee /results/backend-tests.txt"]
+    volumes:
+      - ./TestResults:/results
+
+volumes:
+  freight_data:
+  freight_redis:

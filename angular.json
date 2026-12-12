@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "freight-desk": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "frontend",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/freight-desk",
+            "index": "frontend/index.html",
+            "browser": "frontend/main.ts",
+            "tsConfig": "frontend/tsconfig.json",
+            "assets": [{ "glob": "**/*", "input": "public" }],
+            "styles": ["frontend/site.css"],
+            "outputHashing": "all",
+            "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": false },
+            "sourceMap": false
+          }
+        }
+      }
+    }
+  }
+}

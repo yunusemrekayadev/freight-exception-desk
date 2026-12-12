@@ -1,0 +1,44 @@
+{
+  "name": "freight-exception-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^24.15.0 || ^26.0.0" },
+  "scripts": {
+    "build": "npm run build:api && npm run build:web",
+    "build:api": "tsc -p backend/tsconfig.json",
+    "build:web": "ng build",
+    "start": "node backend/dist/main.js",
+    "test": "vitest run backend/src",
+    "test:integration": "npm run build:api && node --experimental-test-coverage --test-coverage-lines=65 --test backend/tests/integration.test.mjs",
+    "test:e2e": "playwright test",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "@angular/common":"22.3.3",
+    "@angular/compiler":"22.3.3",
+    "@angular/core":"22.3.3",
+    "@angular/platform-browser":"22.3.3",
+    "@nestjs/common":"12.6.3",
+    "@nestjs/core":"12.6.3",
+    "@nestjs/platform-express":"12.6.3",
+    "express":"5.3.0",
+    "helmet":"9.0.0",
+    "pg":"8.23.1",
+    "redis":"6.4.0",
+    "reflect-metadata":"0.2.2",
+    "rxjs":"7.8.2"
+  },
+  "devDependencies": {
+    "@angular/build":"22.3.1",
+    "@angular/cli":"22.3.1",
+    "@angular/compiler-cli":"22.3.3",
+    "@axe-core/playwright":"4.14.1",
+    "@playwright/test":"1.66.0",
+    "@types/express":"5.0.6",
+    "@types/node":"24.19.5",
+    "@types/pg":"8.23.1",
+    "typescript":"6.0.3",
+    "vitest":"5.1.2"
+  }
+}

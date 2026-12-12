@@ -1,0 +1,75 @@
+name: Verify Freight Exception Desk
+
+on:
+  push:
+    branches: [main, dev, test]
+  pull_request:
+    branches: [main, dev, test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    name: Build and test with PostgreSQL, Redis and Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Generate temporary credentials
+        run: |
+          printf 'POSTGRES_PASSWORD=%s\nREDIS_PASSWORD=%s\nDISPATCHER_PASSWORD=%s\nLEAD_PASSWORD=%s\nFREIGHT_DEMO=true\n' \
+            "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env
+      - run: docker compose up --build -d --wait
+      - name: Run unit and integration tests and enforce backend coverage
+        run: docker compose --profile verify run --rm --no-deps --build verify
+      - run: npm run test:e2e
+      - name: Export verified image
+        run: docker image save freight-exception-desk:local | gzip -1 > freight-exception-desk-runtime.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: freight-exception-desk-runtime
+          path: freight-exception-desk-runtime.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: backend-coverage
+          path: TestResults/backend-tests.txt
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: browser-diagnostics
+          path: TestResults/browser/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Inspect services after failure
+        if: failure()
+        run: docker compose logs --tail 100
+      - name: Remove temporary services and data
+        if: always()
+        run: docker compose down --volumes
+
+  environment:
+    name: Record verified environment
+    if: github.event_name != 'pull_request' && contains(fromJSON('["main", "dev", "test"]'), github.ref_name)
+    needs: verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ github.ref_name }}
+    steps:
+      - name: Record verified revision
+        env:
+          ENVIRONMENT_NAME: ${{ github.ref_name }}
+          REVISION: ${{ github.sha }}
+        run: |
+          printf '### %s\nVerified container and tests for `%s`.\n' "$ENVIRONMENT_NAME" "$REVISION" >> "$GITHUB_STEP_SUMMARY"

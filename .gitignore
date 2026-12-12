@@ -1,0 +1,10 @@
+/.env
+/.env.*
+!/.env.example
+/node_modules/
+/.angular/
+/dist/
+/backend/dist/
+/TestResults/
+/test-results/
+/playwright-report/
